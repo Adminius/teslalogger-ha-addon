@@ -61,6 +61,20 @@ yaml_string() {
   jq -Rn --arg value "$1" '$value | split("$") | join("$$")'
 }
 db_server="$(dsn_value Server)"
+# Upstream restore_upload.php currently selects the Docker Compose host "database".
+# Resolve that name to the configured DBConnectionstring host for MariaDB restores.
+if [ -n "$db_server" ] && [ "$db_server" != "database" ]; then
+  db_server_ip="$(getent ahostsv4 "$db_server" | awk 'NR == 1 { print $1; exit }' || true)"
+  if [ -n "$db_server_ip" ]; then
+    if printf '%s database\n' "$db_server_ip" >> /etc/hosts; then
+      echo "Restore compatibility: database resolves to configured DB server ($db_server_ip)."
+    else
+      echo "Warning: unable to add restore hostname alias to /etc/hosts."
+    fi
+  else
+    echo "Warning: unable to resolve DB server for restore hostname alias."
+  fi
+fi
 db_port="$(dsn_value Port)"
 db_name="$(dsn_value Database)"
 db_user="$(dsn_value Uid)"

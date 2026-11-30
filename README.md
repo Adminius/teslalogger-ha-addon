@@ -12,6 +12,8 @@ This add-on runs the TeslaLogger NET8 service and its PHP admin webserver in one
      value: /share/teslalogger/grafana/provisioning
    - name: GF_PATHS_PLUGINS
      value: /share/teslalogger/grafana/plugins
+   - name: GF_PLUGINS_PREINSTALL_DISABLED
+     value: "true"
    - name: GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS
      value: natel-discrete-panel,pr0ps-trackmap-panel,teslalogger-timeline-panel
    ~~~
@@ -21,7 +23,9 @@ This add-on runs the TeslaLogger NET8 service and its PHP admin webserver in one
 7. In TeslaLogger's Admin UI, set the Grafana URL to the browser-reachable URL of your Grafana add-on. The MySQL data source is provisioned automatically with the UID expected by TeslaLogger dashboards.
 8. TeslaLogger creates the dashboard provider and MySQL data source files in /share/teslalogger/grafana/provisioning at startup. Restart the Grafana add-on after TeslaLogger has started to load both and the dashboards from /share/teslalogger/grafana/dashboards. Restart Grafana again after changing DBConnectionstring.
 
-Both add-ons access these files through Home Assistant's /share folder. TeslaLogger cannot restart the separate Grafana add-on through Docker's socket; after TeslaLogger updates its Grafana plugins, restart Grafana manually from Home Assistant.
+The upstream restore UI uses the Docker Compose hostname `database`. At startup this add-on maps `database` to the host from `DBConnectionstring`, so database restores target the configured MariaDB host (with the standard MySQL port 3306).
+
+Both add-ons access these files through Home Assistant's /share folder. Grafana mounts /share read-only, while its plugin preinstaller tries to write there when GF_PATHS_PLUGINS points at the shared directory. Set GF_PLUGINS_PREINSTALL_DISABLED to true to stop those failed preinstall and update attempts; TeslaLogger's plugins remain readable from the shared folder. TeslaLogger cannot restart the separate Grafana add-on through Docker's socket; after TeslaLogger updates its Grafana plugins, restart Grafana manually from Home Assistant.
 
 Grafana 13 refuses the legacy Angular-based natel-discrete-panel. Dashboards can load, but panels that depend on that plugin may show as unavailable.
 
