@@ -1,0 +1,10 @@
+#!/bin/bash
+set -euo pipefail
+
+sql_file=/tmp/mybackup.sql
+# Drop MariaDB's sandbox-mode comment and explicit DEFINER accounts from the dump.
+# The configured restore user then becomes the definer of imported views/routines.
+sed -i -E \
+  -e '/\/\*M!999999\\-/d' \
+  -e 's/DEFINER=`[^`]*`@`[^`]*`//g' \
+  "$sql_file"

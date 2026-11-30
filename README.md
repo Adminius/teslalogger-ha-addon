@@ -23,7 +23,7 @@ This add-on runs the TeslaLogger NET8 service and its PHP admin webserver in one
 7. In TeslaLogger's Admin UI, set the Grafana URL to the browser-reachable URL of your Grafana add-on. The MySQL data source is provisioned automatically with the UID expected by TeslaLogger dashboards.
 8. TeslaLogger creates the dashboard provider and MySQL data source files in /share/teslalogger/grafana/provisioning at startup. Restart the Grafana add-on after TeslaLogger has started to load both and the dashboards from /share/teslalogger/grafana/dashboards. Restart Grafana again after changing DBConnectionstring.
 
-The upstream restore UI hardcodes the Docker Compose root account. At startup this add-on patches its MySQL restore command to use the host, port, database, and credentials from `DBConnectionstring`.
+The upstream restore UI hardcodes the Docker Compose root account. At startup this add-on patches its MySQL restore command to use the host, port, database, and credentials from `DBConnectionstring`. It also removes explicit `DEFINER` accounts from the SQL dump so imported views use the configured restore user.
 
 Both add-ons access these files through Home Assistant's /share folder. Grafana mounts /share read-only, while its plugin preinstaller tries to write there when GF_PATHS_PLUGINS points at the shared directory. Set GF_PLUGINS_PREINSTALL_DISABLED to true to stop those failed preinstall and update attempts; TeslaLogger's plugins remain readable from the shared folder. TeslaLogger cannot restart the separate Grafana add-on through Docker's socket; after TeslaLogger updates its Grafana plugins, restart Grafana manually from Home Assistant.
 

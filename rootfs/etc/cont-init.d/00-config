@@ -90,17 +90,18 @@ if [ -n "$db_server" ] && [ -n "$db_name" ] && [ -n "$db_user" ]; then
 
   restore_php=/var/www/html/admin/restore_upload.php
   if [ -f "$restore_php" ] && grep -Fq '/usr/bin/mysql' "$restore_php"; then
-    # Replace the whole hard-coded CLI argument string, regardless of the exact
-    # upstream MySQL flags, and verify the resulting PHP before reporting success.
+    # Replace upstream's hard-coded restore command and SQL sanitation command.
     sed -i -E \
-      -e 's|/usr/bin/mysql[^\"]*< /tmp/mybackup\.sql|/usr/bin/mysql --defaults-extra-file=/run/teslalogger/mysql-restore.cnf < /tmp/mybackup.sql|g' \
+      -e 's|/usr/bin/mysql[^"]*< /tmp/mybackup\.sql|/usr/bin/mysql --defaults-extra-file=/run/teslalogger/mysql-restore.cnf < /tmp/mybackup.sql|g' \
       -e 's|Docker detected, using database host .database.|Docker detected, using configured DBConnectionstring.|g' \
+      -e 's|exec\("sed -i [^"]*/tmp/mybackup\.sql"|exec("/usr/local/bin/teslalogger-restore-sql"|' \
       "$restore_php"
     if grep -Fq -- '--defaults-extra-file=/run/teslalogger/mysql-restore.cnf' "$restore_php" \
-      && ! grep -E '/usr/bin/mysql[^\"]*(-hdatabase|-uroot|-pteslalogger)' "$restore_php" >/dev/null; then
-      echo "TeslaLogger restore now uses credentials from DBConnectionstring."
+      && grep -Fq 'exec("/usr/local/bin/teslalogger-restore-sql"' "$restore_php" \
+      && ! grep -E '/usr/bin/mysql[^"]*(-hdatabase|-uroot|-pteslalogger)' "$restore_php" >/dev/null; then
+      echo "TeslaLogger restore uses DBConnectionstring and sanitizes DEFINER clauses."
     else
-      echo "Warning: restore_upload.php still contains its hard-coded MySQL command."
+      echo "Warning: restore_upload.php still contains hard-coded database commands."
     fi
   else
     echo "Warning: restore_upload.php not found or contains no MySQL command."
