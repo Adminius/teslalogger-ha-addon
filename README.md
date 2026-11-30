@@ -15,12 +15,13 @@ This add-on runs the TeslaLogger NET8 service and its PHP admin webserver in one
    - name: GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS
      value: natel-discrete-panel,pr0ps-trackmap-panel,teslalogger-timeline-panel
    ~~~
-4. Set the complete DBConnectionstring option for the MariaDB database. The default host is core-mariadb; edit the database name, user, and password to match your MariaDB add-on.
+4. Set the complete DBConnectionstring option for the MariaDB database. The add-on creates the Grafana MySQL data source from this string. The default host is core-mariadb; edit the database name, user, and password to match your MariaDB add-on.
 5. On startup, the add-on imports TeslaLogger's sqlschema.sql when the configured database contains no tables. It skips the import if any tables already exist because the upstream SQL dump contains DROP TABLE statements; this protects existing data. If startup reports that tables already exist but TeslaLogger's tables are missing, inspect the database before importing the schema manually.
 6. Open http://<Home Assistant IP>:8888/admin/. Port 80 serves the admin UI on host port 8888. The TeslaLogger API is published on host port 5010 for external clients.
-7. In Grafana, configure a MySQL data source for the TeslaLogger database using the host, database, username, and password from DBConnectionstring. In TeslaLogger's Admin UI, set the Grafana URL to the browser-reachable URL of your Grafana add-on.
-8. After TeslaLogger has started and created its dashboard provisioning file, restart the Grafana add-on once. Grafana then loads TeslaLogger dashboards from /share/teslalogger/grafana/dashboards; TeslaLogger plugin files use /share/teslalogger/grafana/plugins.
+7. In TeslaLogger's Admin UI, set the Grafana URL to the browser-reachable URL of your Grafana add-on. The MySQL data source is provisioned automatically with the UID expected by TeslaLogger dashboards.
+8. After TeslaLogger has started and created its provisioning files, restart the Grafana add-on. It then loads the MySQL data source and TeslaLogger dashboards from /share/teslalogger/grafana. Restart Grafana again after changing DBConnectionstring.
 
 Both add-ons access these files through Home Assistant's /share folder. TeslaLogger cannot restart the separate Grafana add-on through Docker's socket; after TeslaLogger updates its Grafana plugins, restart Grafana manually from Home Assistant.
 
 Persistent TeslaLogger data, backups, and invoices are stored in this add-on's /config directory.
+

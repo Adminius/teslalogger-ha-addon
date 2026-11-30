@@ -11,7 +11,8 @@ write_env() {
 }
 
 write_env TZ "$(read_option TZ Europe/Berlin)"
-write_env DBConnectionstring "$(read_option DBConnectionstring 'Server=core-mariadb;Port=3306;Database=teslalogger;Uid=teslalogger;Password=teslalogger;CharSet=utf8mb4;')"
+db_connectionstring="$(read_option DBConnectionstring 'Server=core-mariadb;Port=3306;Database=teslalogger;Uid=teslalogger;Password=teslalogger;CharSet=utf8mb4;')"
+write_env DBConnectionstring "$db_connectionstring"
 
 # Keep TeslaLogger data and generated exports across add-on upgrades/rebuilds.
 mkdir -p /config/data /config/backup /config/invoices
@@ -29,7 +30,48 @@ done
 
 # Both add-ons map Home Assistant's /share folder, like the original Docker volumes.
 grafana_share=/share/teslalogger/grafana
-mkdir -p "$grafana_share/dashboards" "$grafana_share/plugins" "$grafana_share/provisioning/dashboards"
+mkdir -p "$grafana_share/dashboards" "$grafana_share/plugins" "$grafana_share/provisioning/dashboards" "$grafana_share/provisioning/datasources"
+
+dsn_value() {
+  local wanted="$1"
+  printf '%s\n' "$db_connectionstring" | tr ';' '\n' | awk -v wanted="$wanted" '
+    index($0, "=") > 0 {
+      separator = index($0, "=")
+      key = tolower(substr($0, 1, separator - 1))
+      if (key == tolower(wanted)) {
+        print substr($0, separator + 1)
+        exit
+      }
+    }'
+}
+yaml_string() {
+  jq -Rn --arg value "$1" '$value'
+}
+db_server="$(dsn_value Server)"
+db_port="$(dsn_value Port)"
+db_name="$(dsn_value Database)"
+db_user="$(dsn_value Uid)"
+db_password="$(dsn_value Password)"
+[ -n "$db_port" ] || db_port=3306
+if [ -n "$db_server" ] && [ -n "$db_name" ] && [ -n "$db_user" ]; then
+  cat > "$grafana_share/provisioning/datasources/teslalogger.yaml" <<EOF
+apiVersion: 1
+datasources:
+  - name: teslalogger
+    uid: PC0C98BF192F75B00
+    type: mysql
+    access: proxy
+    url: $(yaml_string "$db_server:$db_port")
+    database: $(yaml_string "$db_name")
+    user: $(yaml_string "$db_user")
+    secureJsonData:
+      password: $(yaml_string "$db_password")
+    isDefault: true
+    editable: true
+EOF
+else
+  echo "DBConnectionstring lacks Server, Database, or Uid; cannot provision the Grafana datasource."
+fi
 link_shared_directory() {
   local source_path="$1" target_path="$2"
   mkdir -p "$target_path"
@@ -55,4 +97,5 @@ link_shared_directory /etc/grafana/provisioning/dashboards "$grafana_share/provi
 # The upstream PHP UI expects the compose service name for the API. Both services
 # run in this add-on container, so route that hostname to the local API instead.
 find /var/www/html -type f \( -name '*.php' -o -name '*.js' \) -exec sed -i 's#http://teslalogger:#http://127.0.0.1:#g' {} +
+
 
