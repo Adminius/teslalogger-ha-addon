@@ -1,5 +1,5 @@
 name: TeslaLogger
-version: "2026.11.14"
+version: "2026.11.15"
 slug: teslalogger
 description: TeslaLogger for Home Assistant
 arch:
