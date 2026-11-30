@@ -61,25 +61,44 @@ yaml_string() {
   jq -Rn --arg value "$1" '$value | split("$") | join("$$")'
 }
 db_server="$(dsn_value Server)"
-# Upstream restore_upload.php currently selects the Docker Compose host "database".
-# Resolve that name to the configured DBConnectionstring host for MariaDB restores.
-if [ -n "$db_server" ] && [ "$db_server" != "database" ]; then
-  db_server_ip="$(getent ahostsv4 "$db_server" | awk 'NR == 1 { print $1; exit }' || true)"
-  if [ -n "$db_server_ip" ]; then
-    if printf '%s database\n' "$db_server_ip" >> /etc/hosts; then
-      echo "Restore compatibility: database resolves to configured DB server ($db_server_ip)."
-    else
-      echo "Warning: unable to add restore hostname alias to /etc/hosts."
-    fi
-  else
-    echo "Warning: unable to resolve DB server for restore hostname alias."
-  fi
-fi
 db_port="$(dsn_value Port)"
 db_name="$(dsn_value Database)"
 db_user="$(dsn_value Uid)"
 db_password="$(dsn_value Password)"
 [ -n "$db_port" ] || db_port=3306
+mysql_cnf_value() {
+  local value="$1"
+  value="${value//\\/\\\\}"
+  value="${value//\"/\\\"}"
+  value="${value//$'\n'/\\n}"
+  value="${value//$'\r'/\\r}"
+  printf '"%s"' "$value"
+}
+if [ -n "$db_server" ] && [ -n "$db_name" ] && [ -n "$db_user" ]; then
+  restore_config=/run/teslalogger/mysql-restore.cnf
+  mkdir -p "$(dirname "$restore_config")"
+  {
+    printf '[client]\n'
+    printf 'host=%s\n' "$(mysql_cnf_value "$db_server")"
+    printf 'port=%s\n' "$(mysql_cnf_value "$db_port")"
+    printf 'user=%s\n' "$(mysql_cnf_value "$db_user")"
+    printf 'password=%s\n' "$(mysql_cnf_value "$db_password")"
+    printf 'database=%s\n' "$(mysql_cnf_value "$db_name")"
+  } > "$restore_config"
+  chown www-data:www-data "$restore_config"
+  chmod 600 "$restore_config"
+
+  restore_php=/var/www/html/admin/restore_upload.php
+  if [ -f "$restore_php" ] && grep -Fq -- '-hdatabase -uroot -pteslalogger -Dteslalogger' "$restore_php"; then
+    sed -i \
+      -e 's|/usr/bin/mysql -hdatabase -uroot -pteslalogger -Dteslalogger < /tmp/mybackup.sql|/usr/bin/mysql --defaults-extra-file=/run/teslalogger/mysql-restore.cnf < /tmp/mybackup.sql|' \
+      -e 's|/usr/bin/mysql -uroot -pteslalogger -Dteslalogger < /tmp/mybackup.sql|/usr/bin/mysql --defaults-extra-file=/run/teslalogger/mysql-restore.cnf < /tmp/mybackup.sql|' \
+      "$restore_php"
+    echo "TeslaLogger restore now uses credentials from DBConnectionstring."
+  else
+    echo "Warning: could not patch the expected upstream restore command."
+  fi
+fi
 if [ -n "$db_server" ] && [ -n "$db_name" ] && [ -n "$db_user" ]; then
   cat > "$grafana_share/provisioning/datasources/teslalogger.yaml" <<EOF
 apiVersion: 1
