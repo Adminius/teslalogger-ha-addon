@@ -1,5 +1,5 @@
 name: TeslaLogger
-version: "2026.11.16"
+version: "2026.11.17"
 slug: teslalogger
 description: TeslaLogger for Home Assistant
 arch:
@@ -8,16 +8,16 @@ arch:
 startup: application
 boot: auto
 init: false
-ingress: false
-webui: "http://[HOST]:[PORT:80]/admin/"
+ingress: true
+ingress_port: 80
+ingress_entry: /admin/
+ingress_stream: true
 panel_icon: mdi:car-electric
 panel_title: TeslaLogger
 homeassistant: "2024.6.0"
 ports:
-  "80/tcp": 8888
   "5000/tcp": 5010
 ports_description:
-  "80/tcp": TeslaLogger Admin UI (open http://<Home Assistant IP>:8888/admin/)
   "5000/tcp": TeslaLogger API for external clients (Home Assistant host port 5010)
 options:
   TZ: Europe/Berlin

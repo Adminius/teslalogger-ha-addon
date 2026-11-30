@@ -19,7 +19,7 @@ This add-on runs the TeslaLogger NET8 service and its PHP admin webserver in one
    ~~~
 4. Set the complete DBConnectionstring option for the MariaDB database. The add-on creates the Grafana MySQL data source from this string. The default host is core-mariadb; edit the database name, user, and password to match your MariaDB add-on.
 5. On startup, the add-on imports TeslaLogger's sqlschema.sql when the configured database contains no tables. It skips the import if any tables already exist because the upstream SQL dump contains DROP TABLE statements; this protects existing data. If startup reports that tables already exist but TeslaLogger's tables are missing, inspect the database before importing the schema manually.
-6. Open http://<Home Assistant IP>:8888/admin/. Port 80 serves the admin UI on host port 8888. The TeslaLogger API is published on host port 5010 for external clients.
+6. Open the TeslaLogger Admin UI through the add-on's Open Web UI button or its Home Assistant sidebar entry (Ingress). The API remains available to external clients on host port 5010.
 7. In TeslaLogger's Admin UI, set the Grafana URL to the browser-reachable URL of your Grafana add-on. The MySQL data source is provisioned automatically with the UID expected by TeslaLogger dashboards.
 8. TeslaLogger creates the dashboard provider and MySQL data source files in /share/teslalogger/grafana/provisioning at startup. Restart the Grafana add-on after TeslaLogger has started to load both and the dashboards from /share/teslalogger/grafana/dashboards. Restart Grafana again after changing DBConnectionstring.
 
