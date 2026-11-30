@@ -30,7 +30,20 @@ done
 
 # Both add-ons map Home Assistant's /share folder, like the original Docker volumes.
 grafana_share=/share/teslalogger/grafana
-mkdir -p "$grafana_share/dashboards" "$grafana_share/plugins" "$grafana_share/provisioning/dashboards" "$grafana_share/provisioning/datasources"
+mkdir -p "$grafana_share/dashboards" "$grafana_share/plugins" "$grafana_share/provisioning/dashboards" "$grafana_share/provisioning/datasources" "$grafana_share/provisioning/plugins" "$grafana_share/provisioning/alerting"
+cat > "$grafana_share/provisioning/dashboards/sample.yaml" <<'EOF'
+apiVersion: 1
+providers:
+  - name: default
+    orgId: 1
+    folder: ""
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 10
+    options:
+      path: /share/teslalogger/grafana/dashboards
+EOF
+echo "Grafana dashboard provider created in $grafana_share/provisioning/dashboards/sample.yaml"
 
 dsn_value() {
   local wanted="$1"
@@ -45,7 +58,7 @@ dsn_value() {
     }'
 }
 yaml_string() {
-  jq -Rn --arg value "$1" '$value'
+  jq -Rn --arg value "$1" '$value | split("$") | join("$$")'
 }
 db_server="$(dsn_value Server)"
 db_port="$(dsn_value Port)"
@@ -59,6 +72,7 @@ apiVersion: 1
 datasources:
   - name: teslalogger
     uid: PC0C98BF192F75B00
+    orgId: 1
     type: mysql
     access: proxy
     url: $(yaml_string "$db_server:$db_port")
@@ -66,7 +80,8 @@ datasources:
     user: $(yaml_string "$db_user")
     secureJsonData:
       password: $(yaml_string "$db_password")
-    isDefault: true
+    isDefault: false
+    version: 1
     editable: true
 EOF
 else
@@ -97,5 +112,11 @@ link_shared_directory /etc/grafana/provisioning/dashboards "$grafana_share/provi
 # The upstream PHP UI expects the compose service name for the API. Both services
 # run in this add-on container, so route that hostname to the local API instead.
 find /var/www/html -type f \( -name '*.php' -o -name '*.js' \) -exec sed -i 's#http://teslalogger:#http://127.0.0.1:#g' {} +
+
+
+
+
+
+
 
 
