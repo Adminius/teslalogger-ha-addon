@@ -14,6 +14,37 @@ write_env TZ "$(read_option TZ Europe/Berlin)"
 db_connectionstring="$(read_option DBConnectionstring 'Server=core-mariadb;Port=3306;Database=teslalogger;Uid=teslalogger;Password=teslalogger;CharSet=utf8mb4;')"
 write_env DBConnectionstring "$db_connectionstring"
 
+# Resolve browser-facing URLs from Home Assistant's per-installation Ingress
+# URLs. These paths contain Supervisor-generated tokens and must not be baked
+# into the TeslaLogger image or persisted as defaults for non-HA installs.
+if [ -n "${SUPERVISOR_TOKEN:-}" ]; then
+  supervisor_get() {
+    curl -fsS --max-time 5 \
+      -H "Authorization: Bearer $SUPERVISOR_TOKEN" \
+      "http://supervisor$1" 2>/dev/null || true
+  }
+
+  admin_info="$(supervisor_get /addons/self/info)"
+  admin_ingress="$(printf '%s' "$admin_info" | jq -r '.data.ingress_url // empty' 2>/dev/null || true)"
+  grafana_host="$(read_option GRAFANA_HOST a0d7b954-grafana)"
+  grafana_slug="${grafana_host//-/_}"
+  grafana_info="$(supervisor_get "/addons/$grafana_slug/info")"
+  grafana_ingress="$(printf '%s' "$grafana_info" | jq -r '.data.ingress_url // empty' 2>/dev/null || true)"
+
+  if [ -n "$admin_ingress" ]; then
+    write_env TESLALOGGER_URL_ADMIN "$admin_ingress"
+    echo "TeslaLogger Admin URL configured from Home Assistant Ingress."
+  else
+    echo "Home Assistant did not provide TeslaLogger Ingress URL; using TeslaLogger defaults."
+  fi
+  if [ -n "$grafana_ingress" ]; then
+    write_env TESLALOGGER_URL_GRAFANA "$grafana_ingress"
+    echo "TeslaLogger Grafana URL configured from Home Assistant Ingress."
+  else
+    echo "Home Assistant did not provide Grafana Ingress URL; configure a browser-reachable Grafana URL."
+  fi
+fi
+
 # Keep TeslaLogger data and generated exports across add-on upgrades/rebuilds.
 mkdir -p /config/data /config/backup /config/invoices
 mkdir -p /etc/teslalogger/data /etc/teslalogger/backup /etc/teslalogger/Debug/net8.0/tesla_invoices

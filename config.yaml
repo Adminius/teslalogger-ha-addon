@@ -1,5 +1,5 @@
 name: TeslaLogger
-version: "2026.11.17"
+version: "2026.11.18"
 slug: teslalogger
 description: TeslaLogger for Home Assistant
 arch:
@@ -8,6 +8,7 @@ arch:
 startup: application
 boot: auto
 init: false
+hassio_api: true
 ingress: true
 ingress_port: 80
 ingress_entry: /admin/
@@ -30,7 +31,3 @@ schema:
 map:
   - addon_config:rw
   - share:rw
-
-
-
-
